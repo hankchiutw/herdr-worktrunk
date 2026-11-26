@@ -10,7 +10,7 @@
 worktrunk_worktree_items() {
   local wtjson
 
-  if ! wtjson=$(wt list --format=json 2>/dev/null); then
+  if ! wtjson=$(worktrunk_list_json); then
     printf '\033[31m%s\033[0m\n' "failed to list worktrees" >&2
     sleep 2
     return 1

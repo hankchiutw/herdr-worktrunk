@@ -42,6 +42,21 @@ function ConvertTo-WorktrunkBranchSlug([string]$Text) {
   return $slug
 }
 
+# wt resolves branches and paths before collecting status. Full mode disables
+# the status budget, and 1 ms is the shortest enabled budget.
+function Get-WorktrunkListJson {
+  $full = $env:WORKTRUNK_LIST__FULL
+  $timeout = $env:WORKTRUNK_LIST__TIMEOUT_MS
+  try {
+    $env:WORKTRUNK_LIST__FULL = 'false'
+    $env:WORKTRUNK_LIST__TIMEOUT_MS = '1'
+    & $WtBin list --format=json 2>$null | Out-String
+  } finally {
+    $env:WORKTRUNK_LIST__FULL = $full
+    $env:WORKTRUNK_LIST__TIMEOUT_MS = $timeout
+  }
+}
+
 # Normalize the worktrunk list JSON into objects with the schema 1 location
 # fields (`kind`, `path`, `is_main`) plus `branch` at the top level. Worktrunk's
 # JSON schema 2 wraps items in an envelope and nests those fields under

@@ -52,6 +52,12 @@ worktrunk_branch_slug() {
   printf '%s\n' "$slug"
 }
 
+# wt resolves branches and paths before collecting status. Full mode disables
+# the status budget, and 1 ms is the shortest enabled budget.
+worktrunk_list_json() {
+  WORKTRUNK_LIST__FULL=false WORKTRUNK_LIST__TIMEOUT_MS=1 wt list --format=json 2>/dev/null
+}
+
 # Emit one worktrunk list item per line with the schema 1 location fields
 # (`kind`, `path`, and `is_main`) available at the top level. Worktrunk's JSON
 # schema 2 wraps items in an envelope and nests those fields under `worktree`.

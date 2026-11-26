@@ -14,6 +14,7 @@ mkdir -p "$config_dir"
 cat > "$stub_dir/wt" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$WT_STUB_LOG"
+printf 'settings %s full=%s timeout=%s\n' "$1" "${WORKTRUNK_LIST__FULL-}" "${WORKTRUNK_LIST__TIMEOUT_MS-}" >> "$WT_STUB_LOG"
 case "$1" in
   list)
     printf '%s' '[
@@ -99,7 +100,9 @@ refute_pane() {
 # the removal, and from the main worktree, so worktrunk has no directory change to
 # warn about. Close without waiting.
 : > "$config_dir/config.toml"
-run_remove
+WORKTRUNK_LIST__FULL=true WORKTRUNK_LIST__TIMEOUT_MS=500 run_remove
+assert_log wt 'settings list full=false timeout=1' "$WT_STUB_LOG"
+assert_log wt 'settings remove full=true timeout=500' "$WT_STUB_LOG"
 assert_log wt 'remove --foreground -C /repo feature' "$WT_STUB_LOG"
 assert_log herdr 'workspace close ws-feature' "$HERDR_STUB_LOG"
 refute_pane 'press any key to continue'

@@ -61,9 +61,8 @@ if (Get-Command fzf -CommandType Application -ErrorAction SilentlyContinue) {
   # hashtable would fold 'Feature' into 'feature'.
   $seen = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::Ordinal)
   $choice = & {
-      # Refs first: `git for-each-ref` answers instantly and in refname order,
-      # while `wt list` stats every checkout - seconds on a repo with many
-      # worktrees. Drop origin/HEAD: its short form is bare "origin", so filter
+      # Emit refs in refname order before querying worktrunk.
+      # Drop origin/HEAD: its short form is bare "origin", so filter
       # on the full refname (refs/remotes/origin/HEAD), then emit the short name.
       # Unlike the bash pipeline (where SIGPIPE kills these producers the moment
       # fzf exits), an early pick waits for `wt list` to finish before the
@@ -72,7 +71,7 @@ if (Get-Command fzf -CommandType Application -ErrorAction SilentlyContinue) {
         $parts = $_ -split ' ', 2
         if ($parts.Count -eq 2 -and $parts[0] -notmatch '/HEAD$') { $parts[1] }
       }
-      $wtJson = & $WtBin list --format=json 2>$null | Out-String
+      $wtJson = Get-WorktrunkListJson
       if ($LASTEXITCODE -eq 0 -and $wtJson.Trim()) {
         try {
           Get-WorktrunkListItems $wtJson | Where-Object { $null -ne $_.branch } | ForEach-Object { $_.branch }
@@ -213,7 +212,7 @@ elseif ([string]$resolvedBranch -cne $name) { $label = "$resolvedBranch ($name)"
 else { $label = $name }
 
 if (-not $wtPath) {
-  $wtJson = & $WtBin list --format=json 2>$null | Out-String
+  $wtJson = Get-WorktrunkListJson
   if ($LASTEXITCODE -eq 0 -and $wtJson.Trim()) {
     try {
       $wtPath = @(Get-WorktrunkListItems $wtJson |

@@ -19,7 +19,11 @@ $stubDir = Join-Path ([System.IO.Path]::GetTempPath()) ("wt-remove-test-" + [gui
 $configDir = Join-Path $stubDir 'config'
 New-Item -ItemType Directory -Path $configDir | Out-Null
 $origPath = $env:Path
+$origFull = $env:WORKTRUNK_LIST__FULL
+$origTimeout = $env:WORKTRUNK_LIST__TIMEOUT_MS
 try {
+  $env:WORKTRUNK_LIST__FULL = 'true'
+  $env:WORKTRUNK_LIST__TIMEOUT_MS = '500'
   $wtLog = Join-Path $stubDir 'wt.log'
   $herdrLog = Join-Path $stubDir 'herdr.log'
   $listFile = Join-Path $stubDir 'wt-list.json'
@@ -44,6 +48,7 @@ try {
   Set-Content -LiteralPath (Join-Path $stubDir 'wt.cmd') -Value @(
     '@echo off',
     '>> "%WT_STUB_LOG%" echo %*',
+    '>> "%WT_STUB_LOG%" echo settings %~1 full=%WORKTRUNK_LIST__FULL% timeout=%WORKTRUNK_LIST__TIMEOUT_MS%',
     'if "%~1"=="list" (',
     'type "%WT_STUB_LIST_FILE%"',
     'exit /b 0',
@@ -137,6 +142,8 @@ try {
   Set-Content -LiteralPath $configFile -Value $null
   Set-Content -LiteralPath $pickFile -Value 'feature'
   Invoke-Remove
+  Assert-Log wt 'settings list full=false timeout=1' $wtLog
+  Assert-Log wt 'settings remove full=true timeout=500' $wtLog
   Assert-Log wt 'remove --foreground -C /repo feature' $wtLog
   Assert-Log herdr 'workspace close ws-feature' $herdrLog
   Refute-Log herdr 'worktree open' $herdrLog
@@ -232,6 +239,8 @@ try {
   Assert-Log herdr 'workspace close ws-feature' $herdrLog
 } finally {
   $env:Path = $origPath
+  $env:WORKTRUNK_LIST__FULL = $origFull
+  $env:WORKTRUNK_LIST__TIMEOUT_MS = $origTimeout
   foreach ($name in 'WORKTRUNK_BIN', 'WT_STUB_LOG', 'WT_STUB_LIST_FILE', 'WT_STUB_REMOVE_STATUS',
                     'HERDR_BIN_PATH', 'HERDR_WORKTREE_JSON', 'HERDR_WORKSPACE_JSON', 'HERDR_STUB_LOG',
                     'HERDR_PLUGIN_ROOT', 'HERDR_PLUGIN_CONFIG_DIR', 'HERDR_WORKSPACE_ID', 'FZF_STUB_PICK_FILE',

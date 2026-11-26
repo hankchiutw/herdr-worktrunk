@@ -7,7 +7,7 @@
 # The normalized `wt list` items as an array, or $null after printing the pane
 # message for whichever step broke.
 function Get-WorktrunkWorktreeItems {
-  $json = & $WtBin list --format=json 2>$null | Out-String
+  $json = Get-WorktrunkListJson
   if ($LASTEXITCODE -ne 0) {
     Write-WtError 'failed to list worktrees'
     Start-Sleep -Seconds 2
