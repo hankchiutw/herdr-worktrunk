@@ -38,27 +38,27 @@ function Wait-WtAnyKey {
   }
 }
 
-# Print the configured value for KEY from the plugin's managed config.toml, or
-# '' when unset. Accepts double-quoted strings (open_mode = "tab"),
-# single-quoted TOML literals (worktrunk_bin = 'C:\path\to\wt.exe' - the
-# natural form for Windows paths, since literals need no backslash escaping),
-# and bare TOML scalars (show_remote_branches = false); the last occurrence
-# wins, like the sed | tail -n1 in config.sh. Like config.sh, keys match
-# case-sensitively (as in TOML), and the file is read as UTF-8 rather than
-# Windows PowerShell's ANSI default; Get-Content drops a BOM if there is one.
-function Get-WorktrunkConfigValue([string]$Key) {
+# The launcher takes one snapshot for placement, width and height.
+$script:WorktrunkConfigLines = $null
+function Get-WorktrunkConfigLines {
   $configDir = $env:HERDR_PLUGIN_CONFIG_DIR
-  if (-not $configDir) { return '' }
+  if (-not $configDir) { return }
   # Like HERDR_PLUGIN_ROOT, the config dir may arrive in extended-length form
   # (\\?\C:\...), which Join-Path rejects in Windows PowerShell.
   if ($configDir.StartsWith('\\?\UNC\')) { $configDir = '\\' + $configDir.Substring(8) }
   elseif ($configDir.StartsWith('\\?\')) { $configDir = $configDir.Substring(4) }
   $configFile = Join-Path $configDir 'config.toml'
-  if (-not (Test-Path -LiteralPath $configFile)) { return '' }
+  if (Test-Path -LiteralPath $configFile) { Get-Content -LiteralPath $configFile -Encoding UTF8 }
+}
+
+# Keep the last valid assignment. Quoted values may contain spaces and #.
+function Get-WorktrunkConfigValue([string]$Key) {
+  $lines = $script:WorktrunkConfigLines
+  if ($null -eq $lines) { $lines = Get-WorktrunkConfigLines }
 
   $value = ''
   $pattern = '^\s*' + [regex]::Escape($Key) + '\s*=\s*("([^"]*)"|''([^'']*)''|([^\s#"'']+))\s*(#.*)?$'
-  foreach ($line in (Get-Content -LiteralPath $configFile -Encoding UTF8)) {
+  foreach ($line in $lines) {
     if ($line -cmatch $pattern) {
       if ($Matches.ContainsKey(2)) { $value = $Matches[2] }
       elseif ($Matches.ContainsKey(3)) { $value = $Matches[3] }

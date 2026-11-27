@@ -44,6 +44,7 @@ $herdrArgs = @(
   '--cwd', $cwd,
   '--focus')
 
+$script:WorktrunkConfigLines = @(Get-WorktrunkConfigLines)
 if ((Get-WorktrunkPickerPlacement) -eq 'popup') {
   $herdrArgs += @('--placement', 'popup')
 

@@ -239,6 +239,11 @@ try {
   $env:HERDR_PLUGIN_CONFIG_DIR = '\\?\' + $configDir
   Assert-Eq 'tab' (Get-WorktrunkOpenMode) 'mode'
   $env:HERDR_PLUGIN_CONFIG_DIR = $configDir
+  Set-Config @('picker_placement = popup', 'popup_width = 42')
+  $script:WorktrunkConfigLines = @(Get-WorktrunkConfigLines)
+  Set-Config @()
+  Assert-Eq 'popup' (Get-WorktrunkPickerPlacement) 'snapshot placement'
+  Assert-Eq '42' (Get-WorktrunkPopupDimension 'popup_width') 'snapshot width'
 } finally {
   Remove-Item -Recurse -Force -LiteralPath $configDir -ErrorAction SilentlyContinue
 }

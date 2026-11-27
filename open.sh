@@ -21,6 +21,7 @@ args=(plugin pane open
   --cwd "$cwd"
   --focus)
 
+worktrunk_config_text=$(worktrunk_read_config)
 if [[ $(worktrunk_picker_placement) == popup ]]; then
   args+=(--placement popup)
 

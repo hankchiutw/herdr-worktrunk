@@ -1,30 +1,24 @@
 #!/usr/bin/env bash
 
-# Print the configured worktree presentation mode. Native workspace mode is the
-# default; set open_mode = "tab" to keep the original tab-based behavior.
+# The launcher takes one snapshot for placement, width and height.
+unset worktrunk_config_text
+worktrunk_read_config() {
+  local file=${HERDR_PLUGIN_CONFIG_DIR:-}/config.toml
+  if [[ -n ${HERDR_PLUGIN_CONFIG_DIR:-} && -f $file ]]; then
+    printf '%s' "$(<"$file")"
+  fi
+}
+
 worktrunk_config_value() {
-  local key=$1 config_file bom=$'\357\273\277'
-
-  if [[ -z ${HERDR_PLUGIN_CONFIG_DIR:-} ]]; then
-    return
-  fi
-
-  config_file="$HERDR_PLUGIN_CONFIG_DIR/config.toml"
-  if [[ ! -f $config_file ]]; then
-    return
-  fi
-
-  # Accept double-quoted strings (open_mode = "tab"), single-quoted TOML literals
-  # (open_mode = 'tab') and bare scalars (show_remote_branches = false), each
-  # optionally followed by a # comment. \2 is the double-quoted body, \3 the
-  # single-quoted one, \4 the bare token, which can't contain a quote, so a
-  # quoted value never comes back with its quotes. The first expression drops a
-  # UTF-8 BOM that a Windows editor may write; bash supplies its bytes because
-  # BSD sed has no \x escapes. config.ps1 parses the same forms.
-  sed -nE \
-    -e "1s/^${bom}//" \
-    -e "s/^[[:space:]]*${key}[[:space:]]*=[[:space:]]*(\"([^\"]*)\"|'([^']*)'|([^[:space:]#\"']+))[[:space:]]*(#.*)?$/\\2\\3\\4/p" \
-    "$config_file" | tail -n1
+  local text=${worktrunk_config_text-$(worktrunk_read_config)} line value=''
+  local pattern="^[[:space:]]*([a-zA-Z0-9_-]+)[[:space:]]*=[[:space:]]*(\"([^\"]*)\"|'([^']*)'|([^[:space:]#\"']+))[[:space:]]*(#.*)?$"
+  # Keep the last valid assignment. Quoted values may contain spaces and #.
+  while IFS= read -r line; do
+    if [[ $line =~ $pattern && ${BASH_REMATCH[1]} == "$1" ]]; then
+      value=${BASH_REMATCH[3]:-}${BASH_REMATCH[4]:-}${BASH_REMATCH[5]:-}
+    fi
+  done <<< "${text#$'\357\273\277'}"
+  printf '%s\n' "$value"
 }
 
 # Print "true"/"false" for whether the picker lists remote-tracking branches

@@ -294,4 +294,11 @@ assert_hold merge true
 printf 'hold_on_success = maybe\n' > "$config_dir/config.toml"
 assert_hold merge false
 
+# Placement and dimensions for one launch come from the same file contents.
+printf 'picker_placement = popup\npopup_width = 42\n' > "$config_dir/config.toml"
+worktrunk_config_text=$(worktrunk_read_config)
+: > "$config_dir/config.toml"
+assert_placement popup
+assert_dimension popup_width 42
+
 printf 'config tests passed\n'
