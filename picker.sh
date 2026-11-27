@@ -50,22 +50,17 @@ worktrunk_fzf_layout
 # it fuzzy-matches an existing branch (fzf then prints only the query, so the
 # last-line parse below lands on it). Falls back to a plain read if fzf isn't on PATH.
 if command -v fzf >/dev/null; then
-  choice=$(
-    {
-      # Emit refs in refname order before querying worktrunk.
-      # Drop origin/HEAD: its short form is bare "origin", so filter
-      # on the full refname (refs/remotes/origin/HEAD), then emit the short name.
-      git for-each-ref --format='%(refname) %(refname:short)' "${branch_refs[@]}" 2>/dev/null \
-        | awk '$1 !~ /\/HEAD$/ {print $2}'
-      worktrunk_list_json \
-        | worktrunk_list_items \
-        | jq -r 'select(.branch != null) | .branch'
-    } | awk '!seen[$0]++ { print; fflush() }' \
-      | fzf --print-query --reverse --info=inline "${WORKTRUNK_FZF_LAYOUT[@]}" \
-            --bind=alt-enter:print-query \
-            --prompt='worktree ❯ ' \
-            --header="↵ on a match → switch · type a new name + ↵ → create from ${create_base_label} · alt-↵ → force typed name · esc → cancel"
-  )
+  fzf_args=(--print-query --reverse --info=inline "${WORKTRUNK_FZF_LAYOUT[@]}"
+    --bind=alt-enter:print-query --prompt='worktree ❯ '
+    --header="↵ on a match → switch · type a new name + ↵ → create from ${create_base_label} · alt-↵ → force typed name · esc → cancel")
+  if [[ -t 0 ]]; then
+    # fzf stops its own producer on Enter or Esc, even while wt list is collecting.
+    # Only the fixed ref namespaces enter the command. The child reads the path from its environment.
+    producer="bash -c 'source \"\$HERDR_PLUGIN_ROOT/helpers.sh\"; worktrunk_picker_branches ${branch_refs[*]}'"
+    choice=$(HERDR_PLUGIN_ROOT="$plugin_root" FZF_DEFAULT_COMMAND="$producer" fzf "${fzf_args[@]}")
+  else
+    choice=$(worktrunk_picker_branches "${branch_refs[@]}" | fzf "${fzf_args[@]}")
+  fi
   ret=$?
   [[ $ret -gt 1 ]] && exit 0      # 130 = esc/abort → cancel (0 = picked, 1 = typed-new)
   name=${choice##*$'\n'}          # last line: the selection if any, else the typed query

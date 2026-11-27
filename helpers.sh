@@ -80,6 +80,19 @@ worktrunk_list_items() {
   '
 }
 
+worktrunk_picker_branches() {
+  {
+    # Emit refs in refname order before querying worktrunk.
+    # Drop origin/HEAD: its short form is bare "origin", so filter
+    # on the full refname (refs/remotes/origin/HEAD), then emit the short name.
+    git for-each-ref --format='%(refname) %(refname:short)' "$@" 2>/dev/null \
+      | awk '$1 !~ /\/HEAD$/ {print $2}'
+    worktrunk_list_json \
+      | worktrunk_list_items \
+      | jq -r 'select(.branch != null) | .branch'
+  } | awk '!seen[$0]++ { print; fflush() }'
+}
+
 # Print the name of the shell running in herdr pane PANE_ID (e.g. `zsh`, `nu`),
 # or nothing when it can't be told. Tab mode types a command line into that shell,
 # so the line has to be written in its syntax. Asks herdr for the pane's process

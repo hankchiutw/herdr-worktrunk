@@ -64,9 +64,7 @@ if (Get-Command fzf -CommandType Application -ErrorAction SilentlyContinue) {
       # Emit refs in refname order before querying worktrunk.
       # Drop origin/HEAD: its short form is bare "origin", so filter
       # on the full refname (refs/remotes/origin/HEAD), then emit the short name.
-      # Unlike the bash pipeline (where SIGPIPE kills these producers the moment
-      # fzf exits), an early pick waits for `wt list` to finish before the
-      # switch runs - a known trade-off on repos with very many worktrees.
+      # This PowerShell pipeline waits for wt list before completing an early pick.
       git for-each-ref --format='%(refname) %(refname:short)' @branchRefs 2>$null | ForEach-Object {
         $parts = $_ -split ' ', 2
         if ($parts.Count -eq 2 -and $parts[0] -notmatch '/HEAD$') { $parts[1] }
