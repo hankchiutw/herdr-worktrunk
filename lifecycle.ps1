@@ -134,15 +134,11 @@ function Invoke-WorktrunkGuardedRemove([string]$Branch, [string]$WorkspaceId, [s
     $WorkspaceId -ceq $env:HERDR_WORKSPACE_ID)
   $workspaceLabel = ''
   if ($closeSelfAfter) {
-    $closed = Close-WorktrunkWorktreeUi '' $WtPath
+    Close-WorktrunkWorktreeUi '' $WtPath | Out-Null
   } else {
     # Only a workspace closed here can need reopening; keep its label for that.
     if ($WorkspaceId) { $workspaceLabel = Get-WorktrunkWorkspaceLabel $WorkspaceId }
-    $closed = Close-WorktrunkWorktreeUi $WorkspaceId $WtPath
-  }
-  if ($closed -gt 0) {
-    # The closed panes' shells need a moment to exit and release their cwd locks.
-    Start-Sleep -Seconds 2
+    Close-WorktrunkWorktreeUi $WorkspaceId $WtPath | Out-Null
   }
 
   # -C runs it from the main checkout: removing the worktree the pane sits in
@@ -171,31 +167,80 @@ function Invoke-WorktrunkGuardedRemove([string]$Branch, [string]$WorkspaceId, [s
   return $false
 }
 
-# Close the herdr UI a worktree leaves behind: its native workspace as a unit,
-# or - for the original tab-based mode and worktrees opened by older plugin
-# versions - the panes sitting in it. Leaves the calling pane alone. Returns
-# how many things it closed, so callers know whether shells need time to exit.
+# Read PIDs before closing the panes, while herdr can still identify their shells.
+# An incomplete snapshot uses the original two-second grace period.
+function Get-WorktrunkPaneProcessIds($Herdr, $Panes) {
+  $ids = New-Object 'System.Collections.Generic.HashSet[int]'
+  foreach ($pane in $Panes) {
+    if (-not $pane.pane_id) { return }
+    $json = & $Herdr pane process-info --pane $pane.pane_id 2>$null | Out-String
+    if ($LASTEXITCODE -ne 0) { return }
+    try {
+      $info = (ConvertFrom-Json -InputObject $json).result.process_info
+      if ([int]$info.shell_pid -le 0 -or $null -eq $info.foreground_processes) { return }
+      [void]$ids.Add([int]$info.shell_pid)
+      foreach ($entry in $info.foreground_processes) {
+        if ([int]$entry.pid -le 0) { return }
+        [void]$ids.Add([int]$entry.pid)
+      }
+    } catch { return }
+  }
+  return $ids
+}
+
+function Wait-WorktrunkPaneExit($ProcessIds) {
+  $timer = [Diagnostics.Stopwatch]::StartNew()
+  if ($ProcessIds) {
+    $observed = $true
+    foreach ($processId in $ProcessIds) {
+      $process = $null
+      try {
+        $process = [Diagnostics.Process]::GetProcessById($processId)
+        $remaining = [Math]::Max(0, 2000 - [int]$timer.ElapsedMilliseconds)
+        if (-not $process.WaitForExit($remaining)) { return }
+      } catch [ArgumentException] {
+        continue  # The process already exited.
+      } catch {
+        $observed = $false
+        break
+      } finally {
+        if ($process) { $process.Dispose() }
+      }
+    }
+    if ($observed) { return }
+  }
+  $remaining = 2000 - [int]$timer.ElapsedMilliseconds
+  if ($remaining -gt 0) { Start-Sleep -Milliseconds $remaining }
+}
+
+# Close the workspace as a unit or close its legacy panes. Leave the calling
+# pane alone and wait for the closed panes' shells to release their cwd locks.
 function Close-WorktrunkWorktreeUi([string]$WorkspaceId, [string]$WtPath) {
   $herdr = $env:HERDR_BIN_PATH
   if (-not $herdr) { $herdr = 'herdr' }
+  if (-not $WorkspaceId -and (Test-WtRootPath $WtPath)) { return 0 }
 
+  $listArgs = @('pane', 'list')
+  if ($WorkspaceId) { $listArgs += @('--workspace', $WorkspaceId) }
+  $json = & $herdr @listArgs 2>$null | Out-String
+  try { $panes = (ConvertFrom-Json -InputObject $json).result.panes } catch { $panes = @() }
+  if (-not $WorkspaceId) {
+    $panes = @($panes | Where-Object {
+      $_.pane_id -and $_.pane_id -cne $env:HERDR_PANE_ID -and (Test-WtPathPrefix $_.cwd $WtPath)
+    })
+    if (-not $panes.Count) { return 0 }
+  }
+
+  $ids = @(Get-WorktrunkPaneProcessIds $herdr $panes)
   if ($WorkspaceId) {
     & $herdr workspace close $WorkspaceId | Out-Host
-    return 1
-  }
-
-  if (Test-WtRootPath $WtPath) { return 0 }
-
-  $json = & $herdr pane list 2>$null | Out-String
-  try { $panes = (ConvertFrom-Json -InputObject $json).result.panes } catch { return 0 }
-
-  $count = 0
-  foreach ($pane in @($panes)) {
-    if ($pane.pane_id -ceq $env:HERDR_PANE_ID) { continue }
-    if (Test-WtPathPrefix $pane.cwd $WtPath) {
+    $closed = 1
+  } else {
+    foreach ($pane in $panes) {
       & $herdr pane close $pane.pane_id | Out-Host
-      $count++
     }
+    $closed = $panes.Count
   }
-  return $count
+  Wait-WorktrunkPaneExit $ids
+  return $closed
 }

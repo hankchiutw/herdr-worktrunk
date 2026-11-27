@@ -245,9 +245,11 @@ Two Windows behaviors differ by design:
   process's cwd — and the worktree's own workspace pane is exactly such a
   process. The remove and merge actions therefore close the worktree's herdr
   UI *before* `wt remove` runs (the reverse of the Unix scripts), and reopen
-  the workspace if the removal then fails or is declined. Panes closed in tab
-  mode cannot be brought back that way — decline a removal there and its
-  shells stay closed. When the action runs from inside the worktree's own
+  the workspace if the removal then fails or is declined. After closing the UI,
+  the plugin waits up to two seconds for its shells and foreground processes
+  to exit. It waits the full two seconds if Herdr cannot identify them.
+  Panes closed in tab mode cannot be brought back that way — decline a removal
+  there and its shells stay closed. When the action runs from inside the worktree's own
   workspace, that workspace is closed only after the removal succeeds. So
   `hold_on_remove` and `hold_on_merge` wait for the key after the worktree's
   workspace has already closed, except when the action runs inside it.

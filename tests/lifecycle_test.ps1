@@ -83,6 +83,10 @@ try {
     'type "%HERDR_PANE_JSON%"',
     'exit /b 0',
     ')',
+    'if "%~1 %~2"=="pane process-info" (',
+    'echo {"result":{"process_info":{"shell_pid":2147483647,"foreground_processes":[]}}}',
+    'exit /b 0',
+    ')',
     '>> "%HERDR_STUB_LOG%" echo %*',
     'exit /b 0'
   )
