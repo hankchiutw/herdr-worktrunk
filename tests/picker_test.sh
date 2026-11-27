@@ -216,6 +216,10 @@ assert_eq 'switch --create optimize Stripe loading waterfall --no-cd --format=js
 
 # ...and slugified with slugify_new_branches, keeping the base.
 printf 'slugify_new_branches = true\n' > "$config_dir/config.toml"
+GIT_TRACE="$stub_dir/git.trace" run_picker 'brand-new' 1
+assert_eq 'switch --create brand-new --no-cd --format=json ' "$(wt_args)" 'wt argv'
+assert_eq 1 "$(grep -c 'show-ref --quiet --verify refs/heads/brand-new$' "$stub_dir/git.trace")" 'local ref lookups'
+assert_eq 1 "$(grep -c 'show-ref --quiet --verify refs/remotes/brand-new$' "$stub_dir/git.trace")" 'remote ref lookups'
 run_picker $'optimize Stripe loading waterfall' 1
 assert_eq 'switch --create optimize-stripe-loading-waterfall --no-cd --format=json ' "$(wt_args)" 'wt argv'
 assert_contains 'worktree open ' "$(herdr_log)" 'herdr calls'

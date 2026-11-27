@@ -75,15 +75,19 @@ else
 fi
 [[ -z $name ]] && exit 0
 
-# Slugify a new branch name. The slug may name an existing branch, which the
-# check below then switches to.
-if [[ $(worktrunk_slugify_new_branches) == true ]] \
-  && ! worktrunk_is_shortcut "$name" && ! worktrunk_ref_exists "$name"; then
+existing=false
+if worktrunk_is_shortcut "$name" || worktrunk_ref_exists "$name"; then
+  existing=true
+fi
+
+# Slugification can resolve a new name to an existing branch.
+if [[ $(worktrunk_slugify_new_branches) == true && $existing == false ]]; then
   if ! slug=$(worktrunk_branch_slug "$name"); then
     printf '\033[31m%s\033[0m press any key to close' "no valid branch name in: $name"
     read -n1
     exit 1
   fi
+  if [[ $slug != "$name" ]] && worktrunk_ref_exists "$slug"; then existing=true; fi
   name=$slug
 fi
 
@@ -94,7 +98,7 @@ open_mode=$(worktrunk_open_mode)
 # worktrunk shortcuts (^ default, - previous, pr:N/mr:N, PR/MR URL) are resolved
 # by worktrunk itself, so pass them through as-is — never --create.
 # Anything else is a new branch → create it.
-if worktrunk_is_shortcut "$name" || worktrunk_ref_exists "$name"; then
+if [[ $existing == true ]]; then
   wtargs=(switch "$name")
 else
   wtargs=(switch --create "$name")

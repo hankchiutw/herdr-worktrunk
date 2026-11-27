@@ -93,16 +93,16 @@ if (Get-Command fzf -CommandType Application -ErrorAction SilentlyContinue) {
 }
 if (-not $name) { exit 0 }
 
-# Slugify a new branch name. The slug may name an existing branch, which the
-# check below then switches to.
-if ((Get-WorktrunkSlugifyNewBranches) -eq 'true' -and
-    -not (Test-WorktrunkShortcut $name) -and -not (Test-WorktrunkRefExists $name)) {
+$isCreate = -not ((Test-WorktrunkShortcut $name) -or (Test-WorktrunkRefExists $name))
+# Slugification can resolve a new name to an existing branch.
+if ((Get-WorktrunkSlugifyNewBranches) -eq 'true' -and $isCreate) {
   $slug = ConvertTo-WorktrunkBranchSlug $name
   if (-not $slug) {
     [Console]::Out.Write("$WtEsc[31mno valid branch name in: $name$WtEsc[0m press any key to close")
     Wait-WtAnyKey
     exit 1
   }
+  if ($slug -cne $name) { $isCreate = -not (Test-WorktrunkRefExists $slug) }
   $name = $slug
 }
 
@@ -113,13 +113,11 @@ $openMode = Get-WorktrunkOpenMode
 # worktrunk shortcuts (^ default, - previous, pr:N/mr:N, PR/MR URL) are resolved
 # by worktrunk itself, so pass them through as-is - never --create.
 # Anything else is a new branch -> create it.
-if ((Test-WorktrunkShortcut $name) -or (Test-WorktrunkRefExists $name)) {
-  $wtArgs = @('switch', $name)
-  $isCreate = $false
-} else {
+if ($isCreate) {
   $wtArgs = @('switch', '--create', $name)
   if ($createBase) { $wtArgs += @('--base', $createBase) }
-  $isCreate = $true
+} else {
+  $wtArgs = @('switch', $name)
 }
 
 $herdr = $env:HERDR_BIN_PATH
